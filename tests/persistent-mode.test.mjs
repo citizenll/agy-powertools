@@ -483,6 +483,36 @@ test('evaluatePersistentStop: respects pure Q&A, background waits, incomplete ch
     conversationId: 'conv-1', terminationReason: 'NO_TOOL_CALL', executionNum: 3, continuationActive: true, fullyIdle: true, artifactDirectoryPath: brainDir
   }, { dataDir: dir, settingsStore, transcriptRecords: goalTurn }), {});
 
+  // 3 consecutive text-only continuations (0 tool calls, even with new PLANNER_RESPONSE text while a checklist step stays pending) -> must trip 3-strike circuit breaker instead of running all 12 rounds
+  const textOnlyPendingBase = [
+    { step_index: 40, type: 'USER_INPUT', content: '<USER_REQUEST>继续未完成清单</USER_REQUEST>' },
+    {
+      step_index: 41,
+      type: 'PLANNER_RESPONSE',
+      content: '初始化清单',
+      tool_calls: [{ name: 'update_steps', args: { steps: JSON.stringify([{ title: '未完成步骤', status: 'pending' }]) } }]
+    },
+    { step_index: 42, type: 'GENERIC', content: 'OK' }
+  ];
+  assert.equal(evaluatePersistentStop({
+    conversationId: 'conv-1', terminationReason: 'NO_TOOL_CALL', executionNum: 0, fullyIdle: true, artifactDirectoryPath: brainDir
+  }, { dataDir: dir, settingsStore, transcriptRecords: textOnlyPendingBase }).decision, 'continue');
+
+  const textOnlyCont1 = [...textOnlyPendingBase, { step_index: 43, type: 'PLANNER_RESPONSE', content: '我只回复文字不调工具 (1)', tool_calls: [] }];
+  assert.equal(evaluatePersistentStop({
+    conversationId: 'conv-1', terminationReason: 'NO_TOOL_CALL', executionNum: 1, continuationActive: true, fullyIdle: true, artifactDirectoryPath: brainDir
+  }, { dataDir: dir, settingsStore, transcriptRecords: textOnlyCont1 }).decision, 'continue');
+
+  const textOnlyCont2 = [...textOnlyCont1, { step_index: 44, type: 'PLANNER_RESPONSE', content: '我只回复文字不调工具 (2)', tool_calls: [] }];
+  assert.equal(evaluatePersistentStop({
+    conversationId: 'conv-1', terminationReason: 'NO_TOOL_CALL', executionNum: 2, continuationActive: true, fullyIdle: true, artifactDirectoryPath: brainDir
+  }, { dataDir: dir, settingsStore, transcriptRecords: textOnlyCont2 }).decision, 'continue');
+
+  const textOnlyCont3 = [...textOnlyCont2, { step_index: 45, type: 'PLANNER_RESPONSE', content: '我只回复文字不调工具 (3)', tool_calls: [] }];
+  assert.deepEqual(evaluatePersistentStop({
+    conversationId: 'conv-1', terminationReason: 'NO_TOOL_CALL', executionNum: 3, continuationActive: true, fullyIdle: true, artifactDirectoryPath: brainDir
+  }, { dataDir: dir, settingsStore, transcriptRecords: textOnlyCont3 }), {}, '3rd consecutive text-only zero-tool continuation must trip circuit breaker');
+
   // 8. Disabling composerPersistentSwitch in settings immediately suppresses Stop hook continuation
   settingsStore.set({ composerPersistentSwitch: false });
   assert.deepEqual(evaluatePersistentStop({
