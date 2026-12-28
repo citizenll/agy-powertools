@@ -281,20 +281,28 @@ test('evaluatePersistentStop: respects pure Q&A, background waits, incomplete ch
     {}
   );
 
-  // 5b. Code-mutating turn that DID run a quick check (e.g. v1 game/app build + syntax check) STILL triggers one full Codex Completion & Ambition Audit before finishing, re-arms if polish edits occur, and converges once playtest/audit needs no more edits
+  // 5b. Code-mutating turn inside Antigravity's default ~/.gemini/antigravity/scratch/<project>/ workspace (even when self-marking persistent-goal.json "complete" and update_steps "done" after a quick check!) STILL triggers one full Adversarial Playtest & Visual Craft Audit, re-arms if polish edits occur, and converges once playtest/audit needs no more edits
+  writeFileSync(join(brainDir, 'scratch', 'persistent-goal.json'), JSON.stringify({
+    objective: '水墨模拟经营游戏 v1',
+    status: 'complete'
+  }));
   const v1GameBuildWithQuickCheck = [
-    { step_index: 100, type: 'USER_INPUT', content: '<USER_REQUEST>做一个肉鸽塔防小游戏</USER_REQUEST>' },
+    { step_index: 100, type: 'USER_INPUT', content: '<USER_REQUEST>做一个水墨风的模拟经营竖屏游戏 大厂品质 多视角打磨</USER_REQUEST>' },
     {
       step_index: 101,
       type: 'PLANNER_RESPONSE',
       content: '已完成第一版代码与语法检查',
       tool_calls: [
-        { name: 'write_file', args: { Path: '"game.js"' } },
-        { name: 'run_command', args: { CommandLine: '"node --check game.js"' } }
+        { name: 'write_file', args: { Path: '"C:\\\\Users\\\\alice\\\\.gemini\\\\antigravity\\\\scratch\\\\ink-tycoon\\\\source\\\\scripts\\\\game.lua"' } },
+        { name: 'write_file', args: { Path: JSON.stringify(join(brainDir, 'scratch', 'persistent-goal.json')) } },
+        { name: 'run_command', args: { CommandLine: '"luac -p game.lua"' } },
+        { name: 'update_steps', args: { steps: JSON.stringify([{ title: '初版构建', status: 'done' }]) } }
       ]
     },
-    { step_index: 102, type: 'GENERIC', content: 'Wrote game.js' },
-    { step_index: 103, type: 'GENERIC', exit_code: 0, content: '' }
+    { step_index: 102, type: 'GENERIC', content: 'Wrote game.lua' },
+    { step_index: 103, type: 'GENERIC', content: 'Wrote persistent-goal.json' },
+    { step_index: 104, type: 'GENERIC', exit_code: 0, content: '' },
+    { step_index: 105, type: 'GENERIC', content: 'OK' }
   ];
   const v1Audit = evaluatePersistentStop({
     conversationId: 'conv-1',
@@ -304,25 +312,25 @@ test('evaluatePersistentStop: respects pure Q&A, background waits, incomplete ch
     artifactDirectoryPath: brainDir
   }, { dataDir: dir, settingsStore, transcriptRecords: v1GameBuildWithQuickCheck });
   assert.equal(v1Audit.decision, 'continue');
-  assert.match(v1Audit.reason, /Fidelity & Ambition:/);
-  assert.match(v1Audit.reason, /browser/);
+  assert.match(v1Audit.reason, /Adversarial Playtest & Visual Craft Audit:/);
+  assert.match(v1Audit.reason, /水墨风的模拟经营竖屏游戏/);
 
-  // During audit (executionNum: 1), agent plays via browser subagent, finds rough edges, and polishes game.js at step 106!
+  // During audit (executionNum: 1), agent plays multi-turn progression, finds geometric UI flaws, and polishes game.lua!
   const polishPass1 = [
     ...v1GameBuildWithQuickCheck,
     {
-      step_index: 104,
+      step_index: 106,
       type: 'PLANNER_RESPONSE',
-      content: '启动浏览器试玩发现碰撞手感生硬，进行第一轮打磨',
+      content: '多旬试玩发现基础几何 UI 简陋，执行水墨美术与交互重塑',
       tool_calls: [
-        { name: 'invoke_subagent', args: { TypeName: '"browser"', Role: '"Game Playtester"', Prompt: '"Playtest localhost:5173"' } },
-        { name: 'edit_file', args: { Path: '"game.js"' } },
+        { name: 'invoke_subagent', args: { TypeName: '"browser"', Role: '"Game Playtester"', Prompt: '"Playtest multi-turn progression"' } },
+        { name: 'edit_file', args: { Path: '"C:\\\\Users\\\\alice\\\\.gemini\\\\antigravity\\\\scratch\\\\ink-tycoon\\\\source\\\\scripts\\\\game.lua"' } },
         { name: 'run_command', args: { CommandLine: '"npm test"' } }
       ]
     },
-    { step_index: 105, type: 'GENERIC', content: 'Playtest screenshot & report' },
-    { step_index: 106, type: 'GENERIC', content: 'Applied 1 edit.' },
-    { step_index: 107, type: 'GENERIC', exit_code: 0, content: 'PASS' }
+    { step_index: 107, type: 'GENERIC', content: 'Playtest screenshot & report' },
+    { step_index: 108, type: 'GENERIC', content: 'Applied 1 edit.' },
+    { step_index: 109, type: 'GENERIC', exit_code: 0, content: 'PASS' }
   ];
   const polish1Audit = evaluatePersistentStop({
     conversationId: 'conv-1',
@@ -338,14 +346,14 @@ test('evaluatePersistentStop: respects pure Q&A, background waits, incomplete ch
   const playtestVerified = [
     ...polishPass1,
     {
-      step_index: 108,
+      step_index: 110,
       type: 'PLANNER_RESPONSE',
-      content: '二次试玩帧率稳定、打击感与波次平衡均已达标。',
+      content: '二次多旬手玩与逐页读图终审全部达标。',
       tool_calls: [
-        { name: 'invoke_subagent', args: { TypeName: '"browser"', Role: '"Final QA Playtester"', Prompt: '"Verify wave 1-5 gameplay"' } }
+        { name: 'invoke_subagent', args: { TypeName: '"browser"', Role: '"Final QA Playtester"', Prompt: '"Verify multi-turn gameplay & ink visuals"' } }
       ]
     },
-    { step_index: 109, type: 'GENERIC', content: 'All waves verified smoothly.' }
+    { step_index: 111, type: 'GENERIC', content: 'All screens & waves verified smoothly.' }
   ];
   assert.deepEqual(
     evaluatePersistentStop({
@@ -358,6 +366,7 @@ test('evaluatePersistentStop: respects pure Q&A, background waits, incomplete ch
     }, { dataDir: dir, settingsStore, transcriptRecords: playtestVerified }),
     {}
   );
+  rmSync(join(brainDir, 'scratch', 'persistent-goal.json'), { force: true });
 
   // 5c. Asynchronous background task failure delivered via SYSTEM_MESSAGE triggers tool_failure_recovery
   const bgFailRecords = [
