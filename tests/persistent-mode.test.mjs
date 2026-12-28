@@ -100,6 +100,24 @@ test('evaluatePersistentStop: respects pure Q&A, background waits, incomplete ch
     {}
   );
 
+  // 1c. Pure Q&A turn with transient host stream-retry ERROR_MESSAGE before recovered PLANNER_RESPONSE -> stops cleanly without false tool_failure_recovery
+  const streamRetryQaRecords = [
+    { step_index: 585, type: 'USER_INPUT', content: '<USER_REQUEST>核心的问题在于什么？</USER_REQUEST>' },
+    { step_index: 586, type: 'PLANNER_RESPONSE', content: '', tool_calls: [] },
+    { step_index: 587, source: 'SYSTEM', type: 'ERROR_MESSAGE', content: '' },
+    { step_index: 588, type: 'PLANNER_RESPONSE', content: '核心问题在于同上下文自评确认偏见。', tool_calls: [] }
+  ];
+  assert.deepEqual(
+    evaluatePersistentStop({
+      conversationId: 'conv-1',
+      terminationReason: 'NO_TOOL_CALL',
+      executionNum: 0,
+      fullyIdle: true,
+      artifactDirectoryPath: brainDir
+    }, { dataDir: dir, settingsStore, transcriptRecords: streamRetryQaRecords }),
+    {}
+  );
+
   // 2. Reactive background wait (fullyIdle === false, e.g. schedule timer or background command) -> yields cleanly
   const maxInvPayload = {
     conversationId: 'conv-1',
